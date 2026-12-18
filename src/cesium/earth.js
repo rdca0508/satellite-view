@@ -1,6 +1,9 @@
 import * as Cesium from 'cesium';
 import { MapterhornTerrainProvider } from '@bertt/cesium-mapterhorn-provider';
 
+// 移动端/微信浏览器检测：WebGL 能力有限，需降级渲染配置
+const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile|MicroMessenger/i.test(navigator.userAgent);
+
 const ESRI_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
@@ -53,6 +56,10 @@ export function createEarth({ onStatus = () => {}, onProgress = () => {}, onData
   }
 
   function makeTerrain() {
+    if (IS_MOBILE) {
+      terrainStatus = '移动端 · 椭球地形';
+      return new Cesium.EllipsoidTerrainProvider();
+    }
     try {
       const provider = new MapterhornTerrainProvider({
         url: 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp',
@@ -103,14 +110,14 @@ export function createEarth({ onStatus = () => {}, onProgress = () => {}, onData
         homeButton: false, sceneModePicker: false, navigationHelpButton: false,
         fullscreenButton: false, infoBox: false, selectionIndicator: false,
         shouldAnimate: true, baseLayer: false,
-        requestRenderMode: true, // 静止时不渲染，显著降低 CPU/GPU 占用
+        requestRenderMode: !IS_MOBILE, // 移动端关闭，避免渲染停滞
         terrainProvider: makeTerrain(),
       });
       viewer.imageryLayers.removeAll();
       const scene = viewer.scene;
-      scene.globe.enableLighting = true;
+      scene.globe.enableLighting = !IS_MOBILE; // 移动端关闭光照，降低 GPU 负担
       scene.skyAtmosphere.show = true;
-      scene.fog.enabled = true;
+      scene.fog.enabled = !IS_MOBILE;
       buildLayers();
       scene.camera.changed.addEventListener(() => updateData());
       viewer.camera.setView({

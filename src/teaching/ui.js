@@ -174,6 +174,7 @@ export function createTeachingUI({ demos, onStatus = () => {}, onFly = () => {} 
   function open() {
     panel.classList.add('open');
     handle.classList.remove('show');
+    if (window.innerWidth <= 640) document.querySelector('.panel')?.classList.add('folded');
     search.focus();
   }
   function close() {
