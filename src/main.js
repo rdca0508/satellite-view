@@ -333,8 +333,21 @@ function applyHash() {
   const [m, lon, lat, h] = hash.split('/');
   if (m === 's') { setMode('solar'); return; }
   if (m === 'e' && lon && lat && h) {
+    const lonValue = +lon;
+    const latValue = +lat;
+    const heightValue = +h;
+    const isOldBeijingGlobalDefault =
+      Math.abs(lonValue - 105) < 0.5 &&
+      Math.abs(latValue - 30) < 0.5 &&
+      heightValue >= 18_000_000;
+    if (isOldBeijingGlobalDefault) {
+      history.replaceState(null, '', `${location.pathname}${location.search}`);
+      earth.setCamera({ lon: 0, lat: 15, height: 22_000_000 });
+      hud.setStatus('全球视角 · 可见地球全貌 ｜ 15.000°, 0.000° ｜ 高度 22,000,000 m');
+      return;
+    }
     setMode('earth');
-    earth.setCamera({ lon: +lon, lat: +lat, height: +h });
+    earth.setCamera({ lon: lonValue, lat: latValue, height: heightValue });
   }
 }
 window.addEventListener('hashchange', applyHash);
