@@ -9,41 +9,23 @@ export function createHud() {
   let mode = 'earth';
   let data = { lon: '--', lat: '--', height: 0, level: '' };
   let customStatus = '';
-  let fps = 0;
-  let frames = 0;
-  let lastFpsAt = performance.now();
   let progressTimer = null;
 
   aboutToggle.addEventListener('click', () => {
     about.style.display = about.style.display === 'block' ? 'none' : 'block';
   });
 
-  function tick() {
-    frames++;
-    const now = performance.now();
-    if (now - lastFpsAt >= 1000) {
-      fps = Math.round((frames * 1000) / (now - lastFpsAt));
-      frames = 0; lastFpsAt = now;
-      render();
-    }
-    requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
-
   function render() {
-    const utc = new Date().toISOString().slice(11, 19);
     const coord = mode === 'earth'
-      ? ` lat ${data.lat}°  lon ${data.lon}°\n 高度 ${Number(data.height).toLocaleString()} m`
-      : ' 太阳系示意模式';
-    hudEl.textContent = ` UTC ${utc}  |  ${fps} FPS\n模式 ${mode === 'earth' ? '地球' : '太阳系'}${coord}`;
+      ? `地球 · ${data.lat}°, ${data.lon}° · ${Number(data.height).toLocaleString()} m`
+      : '太阳系 · 示意比例';
+    hudEl.textContent = coord;
     if (customStatus) statusEl.textContent = customStatus;
   }
 
-  setInterval(render, 500);
-
   return {
     setMode(m) { mode = m; render(); },
-    setData(d) { data = d; },
+    setData(d) { data = d; render(); },
     setStatus(text) { customStatus = text; render(); },
     setProgress(pct) {
       progressEl.style.width = `${pct}%`;

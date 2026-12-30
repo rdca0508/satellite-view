@@ -5,21 +5,31 @@ import { CONTINENTS, OCEANS } from './geoData.js';
 export function createDemos({ earth, solar, setMode, onStatus = () => {}, onNarrate = () => {} }) {
   let activeDemo = null;
   let raf = null;
+  let nextFrame = null;
+  let paused = false;
   let cleanupFns = [];
   let entities = [];
   let clickHandler = null;
 
   const mat = (r, g, b, a) => new Cesium.ColorMaterialProperty(new Cesium.Color(r, g, b, a));
   function addEntity(e) { entities.push(e); return e; }
+  function scheduleFrame(callback) {
+    nextFrame = callback;
+    if (!paused) raf = requestAnimationFrame(callback);
+  }
   function addLabel(lon, lat, text, color = [0.85, 0.92, 1], height = 2e6) {
-    return addEntity(earth.getViewer().entities.add({
+    const entity = addEntity(earth.getViewer().entities.add({
       position: Cesium.Cartesian3.fromDegrees(lon, lat, height),
       label: {
         text, font: '600 14px "Microsoft YaHei", sans-serif', fillColor: new Cesium.Color(...color, 1),
         showBackground: true, backgroundColor: new Cesium.Color(0.03, 0.08, 0.16, 0.75),
         verticalOrigin: Cesium.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 1.8e7),
       },
     }));
+    entity._teachingAnnotation = true;
+    entity.show = earth.getTeachingLabelsVisible?.() ?? true;
+    return entity;
   }
   function addPolyline(positions, color, width = 2, arcType = Cesium.ArcType.GEODESIC) {
     return addEntity(earth.getViewer().entities.add({
@@ -42,6 +52,8 @@ export function createDemos({ earth, solar, setMode, onStatus = () => {}, onNarr
   function clear() {
     if (raf) cancelAnimationFrame(raf);
     raf = null;
+    nextFrame = null;
+    paused = false;
     cleanupFns.forEach((fn) => { try { fn(); } catch (_) {} });
     cleanupFns = [];
     if (clickHandler) { clickHandler.destroy(); clickHandler = null; }
@@ -218,7 +230,7 @@ export function createDemos({ earth, solar, setMode, onStatus = () => {}, onNarr
     let i = 0;
     earth.setCamera({ lon: 116.397, lat: 39.907, height: heights[0] });
     const tick = () => {
-      raf = requestAnimationFrame(tick);
+      scheduleFrame(tick);
       // 每3秒切换一个尺度
       const t = performance.now();
       if (!tick.last) tick.last = t;
@@ -243,7 +255,7 @@ export function createDemos({ earth, solar, setMode, onStatus = () => {}, onNarr
     const speed = 24 * 3600 / 20;
     let last = performance.now();
     const tick = () => {
-      raf = requestAnimationFrame(tick);
+      scheduleFrame(tick);
       const now = performance.now();
       const dt = (now - last) / 1000;
       last = now;
@@ -268,7 +280,7 @@ export function createDemos({ earth, solar, setMode, onStatus = () => {}, onNarr
     const speed = 24 * 3600 / 18;
     let last = performance.now();
     const tick = () => {
-      raf = requestAnimationFrame(tick);
+      scheduleFrame(tick);
       const now = performance.now();
       const dt = (now - last) / 1000;
       last = now;
@@ -301,7 +313,7 @@ export function createDemos({ earth, solar, setMode, onStatus = () => {}, onNarr
     const speed = 24 * 3600 / 24; // 24秒演示一天
     let last = performance.now();
     const tick = () => {
-      raf = requestAnimationFrame(tick);
+      scheduleFrame(tick);
       const now = performance.now();
       const dt = (now - last) / 1000;
       last = now;
@@ -340,7 +352,7 @@ export function createDemos({ earth, solar, setMode, onStatus = () => {}, onNarr
       });
     };
     tick();
-    raf = requestAnimationFrame(function t() { tick(); raf = requestAnimationFrame(t); });
+    scheduleFrame(function t() { tick(); scheduleFrame(t); });
     onStatus('时差：东边时间早，北京比纽约早13小时');
   }
   function daylength() {
@@ -442,6 +454,17 @@ export function createDemos({ earth, solar, setMode, onStatus = () => {}, onNarr
       return true;
     },
     stop() { clear(); },
+    pause() {
+      if (paused) return;
+      paused = true;
+      if (raf) cancelAnimationFrame(raf);
+      raf = null;
+    },
+    resume() {
+      if (!paused) return;
+      paused = false;
+      if (nextFrame) raf = requestAnimationFrame(nextFrame);
+    },
     get active() { return activeDemo; },
   };
 }

@@ -3,17 +3,19 @@ import { createSolar, SOLAR_BODIES } from './solar/solar.js';
 import { createHud } from './ui/hud.js';
 import { resolvePlace } from './search/geocoder.js';
 import { getWeather } from './search/weather.js';
-import { lookupLocal, CAPITALS } from './data/placeDict.js';
+import { lookupLocal, CAPITALS, PLACES } from './data/placeDict.js';
 import { findNearbyLandmark } from './data/landmarks.js';
 import { createDemos } from './teaching/demos.js';
 import { createTeachingUI } from './teaching/ui.js';
 import { CONCEPTS } from './teaching/concepts.js';
+import { createGeoLayers } from './teaching/geoLayers.js';
 
 const $ = (id) => document.getElementById(id);
 const hud = createHud();
 let mode = 'earth';
 let solarReady = false;
 let searchController = null;
+let geoLayers = null;
 
 const earth = createEarth({
   onStatus: (t) => hud.setStatus(t),
@@ -30,6 +32,19 @@ const PLANET_FACTS = {
   '土星': '有美丽光环的行星，光环主要由冰块和碎石组成，宽而薄，非常壮观。',
   '天王星': '冰巨星，颜色偏蓝，地轴几乎躺着旋转，离太阳很远，非常寒冷。',
   '海王星': '离太阳最远的行星，深蓝色，风速极快，公转一圈需要165年。',
+};
+const GEOGRAPHIC_LOCATIONS = {
+  亚洲: { lon: 90, lat: 35, h: 8e6, name: '亚洲', kind: 'place' },
+  非洲: { lon: 20, lat: 2, h: 8e6, name: '非洲', kind: 'place' },
+  北美洲: { lon: -105, lat: 45, h: 8e6, name: '北美洲', kind: 'place' },
+  南美洲: { lon: -60, lat: -15, h: 8e6, name: '南美洲', kind: 'place' },
+  南极洲: { lon: 0, lat: -82, h: 8e6, name: '南极洲', kind: 'place' },
+  欧洲: { lon: 15, lat: 52, h: 8e6, name: '欧洲', kind: 'place' },
+  大洋洲: { lon: 135, lat: -25, h: 8e6, name: '大洋洲', kind: 'place' },
+  太平洋: { lon: -155, lat: 0, h: 9e6, name: '太平洋', kind: 'place' },
+  大西洋: { lon: -30, lat: 0, h: 9e6, name: '大西洋', kind: 'place' },
+  印度洋: { lon: 78, lat: -15, h: 9e6, name: '印度洋', kind: 'place' },
+  北冰洋: { lon: 0, lat: 83, h: 9e6, name: '北冰洋', kind: 'place' },
 };
 const solar = createSolar({
   onStatus: (t) => hud.setStatus(t),
@@ -53,6 +68,7 @@ function setMode(next) {
   hideHover();
 
   if (mode === 'solar') {
+    $('geoLesson').hidden = true;
     earth.pause();
     $('cesiumContainer').style.display = 'none';
     $('solarContainer').style.display = 'block';
@@ -87,6 +103,32 @@ const teaching = createTeachingUI({
 narrateFn = teaching.narrate;
 $('btnTeach').addEventListener('click', () => teaching.open());
 
+// ---------- 地理图层 ----------
+const layerInputs = {
+  natural: $('layerNatural'),
+  boundaries: $('layerBoundaries'),
+  plates: $('layerPlates'),
+  annotations: $('layerAnnotations'),
+};
+Object.entries(layerInputs).forEach(([name, input]) => {
+  input.addEventListener('change', () => geoLayers?.setLayer(name, input.checked));
+});
+$('geoLessonClose').addEventListener('click', () => geoLayers?.clearSelection());
+
+function showGeoLesson(selection) {
+  const panel = $('geoLesson');
+  if (!selection || !['洲', '洋'].includes(selection.kind)) {
+    panel.hidden = true;
+    if (selection) narrateFn(selection.name, `${selection.area}。${selection.features}`);
+    return;
+  }
+  $('geoRegionTitle').textContent = selection.name;
+  $('geoRegionArea').textContent = `面积 ${selection.area}`;
+  $('geoRegionIntro').textContent = selection.features;
+  $('onboarding').hidden = true;
+  panel.hidden = false;
+}
+
 // ---------- 折叠菜单 ----------
 $('foldBtn').addEventListener('click', () => {
   const panel = document.querySelector('.panel');
@@ -96,6 +138,12 @@ $('foldBtn').addEventListener('click', () => {
 
 // ---------- 首都下拉 ----------
 const capitalSel = $('capitalSelect');
+const capitalPlaceholder = document.createElement('option');
+capitalPlaceholder.value = '';
+capitalPlaceholder.textContent = '选择首都进行快速定位';
+capitalPlaceholder.disabled = true;
+capitalPlaceholder.selected = true;
+capitalSel.appendChild(capitalPlaceholder);
 CAPITALS.forEach((c, i) => {
   const o = document.createElement('option');
   o.value = String(i); o.textContent = c.name;
@@ -140,7 +188,7 @@ async function doSearch(q) {
   if (searchController) searchController.abort();
   searchController = new AbortController();
   hud.setStatus(`正在搜索「${q}」…`);
-  const local = lookupLocal(q);
+  const local = lookupLocal(q) || GEOGRAPHIC_LOCATIONS[q];
   try {
     const result = local ? { ...local, source: '本地词典' } : await resolvePlace(q, searchController.signal);
     if (!result) {
@@ -156,6 +204,7 @@ async function doSearch(q) {
       setMode('earth');
       earth.flyTo({ lon: result.lon, lat: result.lat, h: result.h ?? 1500, name: result.name });
     }
+    saveSearch(q);
     hud.setStatus(`定位到 ${result.name}（来源：${result.source}）`);
   } catch (err) {
     if (err.name !== 'AbortError') hud.setStatus(`搜索失败：${err.message}。可试内置地名或稍后重试`);
@@ -165,6 +214,36 @@ async function doSearch(q) {
 $('search').addEventListener('keydown', (e) => {
   if (e.key === 'Enter') doSearch($('search').value.trim());
 });
+
+// 本地补全与最近搜索不调用地理编码服务，避免后台请求和服务端限流。
+const searchSuggestions = $('searchSuggestions');
+const SEARCH_HISTORY_KEY = 'satellite-view-search-history';
+function getSearchHistory() {
+  try {
+    const history = JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY) || '[]');
+    return Array.isArray(history) ? history.filter((item) => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+function updateSearchSuggestions() {
+  const common = ['北京', '上海', '纽约', '伦敦', '东京', '巴黎', '珠穆朗玛峰', '大峡谷', ...Object.keys(GEOGRAPHIC_LOCATIONS), ...CAPITALS.map((capital) => capital.name.split(' · ')[0]), '太阳', '月球', '木星', '土星'];
+  const places = Object.entries(PLACES)
+    .filter(([, place]) => place.kind === 'place')
+    .map(([name]) => name);
+  const options = [...new Set([...getSearchHistory(), ...common, ...places])];
+  searchSuggestions.replaceChildren(...options.map((name) => {
+    const option = document.createElement('option');
+    option.value = name;
+    return option;
+  }));
+}
+function saveSearch(query) {
+  const history = [query, ...getSearchHistory().filter((item) => item !== query)].slice(0, 8);
+  try { localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(history)); } catch { /* Storage is optional. */ }
+  updateSearchSuggestions();
+}
+updateSearchSuggestions();
 
 // ---------- 悬停：地标简介 + 天气 ----------
 const hoverCard = $('hoverCard');
@@ -263,8 +342,27 @@ window.addEventListener('hashchange', applyHash);
 // ---------- 启动 ----------
 (async () => {
   await earth.init();
-  const c = CAPITALS[0];
-  earth.flyTo({ lon: c.lon, lat: c.lat, h: c.h, name: c.name });
+  geoLayers = createGeoLayers({
+    earth,
+    onInfo: showGeoLesson,
+    onStatus: (text) => {
+      hud.setStatus(text);
+      $('geoLayerStatus').textContent = text;
+    },
+  });
+  $('regionLegend').hidden = !$('layerBoundaries').checked;
+  geoLayers.setLayer('boundaries', $('layerBoundaries').checked);
+  if (window.innerWidth <= 640) {
+    document.querySelector('.panel').classList.add('folded');
+    $('foldBtn').textContent = '▸';
+  }
+  try {
+    if (!localStorage.getItem('satellite-view-onboarding-seen')) $('onboarding').hidden = false;
+  } catch { $('onboarding').hidden = false; }
+  $('onboardingDismiss').addEventListener('click', () => {
+    $('onboarding').hidden = true;
+    try { localStorage.setItem('satellite-view-onboarding-seen', '1'); } catch { /* Storage is optional. */ }
+  });
   $('loading').style.display = 'none';
   applyHash();
   // URL 参数 ?demo=概念id 可直接播放教学演示（便于分享链接）

@@ -22,25 +22,41 @@ function describeLevel(height) {
 
 export function createEarth({ onStatus = () => {}, onProgress = () => {}, onData = () => {} } = {}) {
   let viewer;
-  let refreshTimer = null;
-  let refreshCount = 0;
   let layerMode = 'satellite';
+  let terrainProvider;
+  let terrainEnabled = true;
+  let teachingLabelsVisible = true;
+  let imageryFallbackActive = false;
   let terrainStatus = '正在加载地形…';
-  const orbitRate = 0;
 
   function buildLayers() {
     const layers = viewer.imageryLayers;
     layers.removeAll();
-    if (layerMode === 'satellite' || layerMode === 'mixed') {
-      const esri = makeProvider(ESRI_URL, 'Esri, Maxar, Earthstar Geographics');
-      const l = layers.addImageryProvider(esri);
-      l.alpha = 1.0;
-    }
-    if (layerMode === 'street' || layerMode === 'mixed') {
-      const osm = makeProvider(OSM_URL, 'OpenStreetMap contributors');
-      const l = layers.addImageryProvider(osm);
-      l.alpha = layerMode === 'mixed' ? 0.4 : 1.0;
-    }
+    if (layerMode === 'satellite' || layerMode === 'mixed') addImagery(ESRI_URL, 'Esri, Maxar, Earthstar Geographics', layerMode === 'mixed' ? 0.75 : 1);
+    if (layerMode === 'street' || layerMode === 'mixed') addImagery(OSM_URL, 'OpenStreetMap contributors', layerMode === 'mixed' ? 0.4 : 1);
+  }
+
+  function addImagery(url, credit, alpha) {
+    const provider = makeProvider(url, credit);
+    const layer = viewer.imageryLayers.addImageryProvider(provider);
+    layer.alpha = alpha;
+    provider.errorEvent.addEventListener((error) => {
+      console.warn('[earth] imagery tile failed:', error);
+      if (viewer.imageryLayers.indexOf(layer) < 0) return;
+      if (error.timesRetried < 2) {
+        error.retry = true;
+        return;
+      }
+      if (url === ESRI_URL && !imageryFallbackActive) {
+        imageryFallbackActive = true;
+        viewer.imageryLayers.removeAll();
+        addImagery(OSM_URL, 'OpenStreetMap contributors', 1);
+        onStatus('卫星影像暂不可用，已切换到 OpenStreetMap；基础地球仍可使用');
+      } else if (viewer && !viewer.isDestroyed()) {
+        viewer.imageryLayers.remove(layer);
+        onStatus('底图影像暂不可用；基础地球仍可使用，可稍后重试');
+      }
+    });
   }
 
   let lastDataAt = 0;
@@ -99,19 +115,40 @@ export function createEarth({ onStatus = () => {}, onProgress = () => {}, onData
 
   function setLayer(mode) {
     layerMode = mode;
+    imageryFallbackActive = false;
     buildLayers();
     onStatus(`图层切换为 ${mode === 'satellite' ? '卫星' : mode === 'street' ? '街道' : '混合'}`);
   }
 
+  function setTerrainEnabled(enabled) {
+    if (terrainEnabled === enabled) return;
+    terrainEnabled = enabled;
+    if (viewer && !viewer.isDestroyed()) {
+      viewer.terrainProvider = enabled ? terrainProvider : new Cesium.EllipsoidTerrainProvider();
+      viewer.scene.requestRender();
+    }
+    onStatus(enabled ? `自然地理地形已开启 · ${terrainStatus}` : '自然地理地形已关闭 · 显示基础地球');
+  }
+
+  function setTeachingLabelsVisible(visible) {
+    teachingLabelsVisible = visible;
+    if (!viewer || viewer.isDestroyed()) return;
+    viewer.entities.values.forEach((entity) => {
+      if (entity._teachingAnnotation && entity.label) entity.show = visible;
+    });
+    viewer.scene.requestRender();
+  }
+
   return {
     async init() {
+      terrainProvider = makeTerrain();
       viewer = new Cesium.Viewer('cesiumContainer', {
         animation: false, timeline: false, baseLayerPicker: false, geocoder: false,
         homeButton: false, sceneModePicker: false, navigationHelpButton: false,
         fullscreenButton: false, infoBox: false, selectionIndicator: false,
         shouldAnimate: true, baseLayer: false,
         requestRenderMode: !IS_MOBILE, // 移动端关闭，避免渲染停滞
-        terrainProvider: makeTerrain(),
+        terrainProvider,
       });
       viewer.imageryLayers.removeAll();
       const scene = viewer.scene;
@@ -121,20 +158,14 @@ export function createEarth({ onStatus = () => {}, onProgress = () => {}, onData
       buildLayers();
       scene.camera.changed.addEventListener(() => updateData());
       viewer.camera.setView({
-        destination: Cesium.Cartesian3.fromDegrees(105, 30, 2.0e7),
+        destination: Cesium.Cartesian3.fromDegrees(0, 15, 2.2e7),
         orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 },
       });
       // 地形瓦片加载进度
       scene.globe.tileLoadProgressEvent.addEventListener((remaining) => {
         onProgress(remaining === 0 ? 100 : Math.max(10, 100 - Math.min(90, remaining)));
       });
-      refreshTimer = setInterval(() => {
-        refreshCount += 1;
-        buildLayers();
-        scene.requestRender();
-        onStatus(`影像已刷新 #${refreshCount} ｜ ${new Date().toLocaleTimeString()}`);
-      }, 30_000);
-      updateData();
+      updateData(true);
       return viewer;
     },
     pause() {
@@ -143,20 +174,16 @@ export function createEarth({ onStatus = () => {}, onProgress = () => {}, onData
     resume() {
       if (viewer) {
         viewer.useDefaultRenderLoop = true;
-        if (!refreshTimer) refreshTimer = setInterval(() => {
-          refreshCount += 1;
-          buildLayers();
-          viewer.scene.requestRender();
-        }, 30_000);
+        viewer.scene.requestRender();
       }
     },
     dispose() {
-      if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
       if (viewer && !viewer.isDestroyed()) viewer.destroy();
       viewer = null;
     },
-    flyTo, getCamera, setCamera, setLayer,
+    flyTo, getCamera, setCamera, setLayer, setTerrainEnabled, setTeachingLabelsVisible,
     cancelFlight() { if (viewer && !viewer.isDestroyed()) viewer.camera.cancelFlight(); },
+    getTeachingLabelsVisible() { return teachingLabelsVisible; },
     getViewer() { return viewer; },
     get layerMode() { return layerMode; },
     get terrainStatus() { return terrainStatus; },

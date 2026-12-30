@@ -24,7 +24,7 @@
       .panel {
         pointer-events: auto; background: var(--panel); border: 1px solid var(--border);
         border-radius: 12px; padding: 14px 16px; width: 286px; backdrop-filter: blur(10px);
-        box-shadow: 0 8px 30px rgba(0,0,0,.5); margin-bottom: 10px;
+        box-shadow: 0 8px 30px rgba(0,0,0,.5); margin-bottom: 10px; max-height: calc(100dvh - 32px); overflow-y: auto;
       }
       h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .5px; }
       h1 .v { font-size: 10px; color: var(--accent); font-weight: 400; margin-left: 4px; }
@@ -53,6 +53,19 @@
         border-radius: 6px; margin-bottom: 8px; font-family: inherit;
       }
       input:focus { outline: none; border-color: var(--accent); }
+      .layer-list { display: grid; gap: 5px; margin: 4px 0 10px; }
+      .layer-toggle { display: flex; align-items: center; gap: 8px; color: #cfe3ff; font-size: 11px; cursor: pointer; }
+      .layer-toggle input { appearance: none; flex: none; width: 15px; height: 15px; margin: 0; border: 1px solid rgba(140,190,255,.55); border-radius: 4px; background: rgba(0,0,0,.35); cursor: pointer; }
+      .layer-toggle input:checked { background: var(--accent); border-color: #8fc4ff; box-shadow: inset 0 0 0 3px #102744; }
+      .layer-toggle input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+      #onboarding { position: absolute; z-index: 16; bottom: 76px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 10px 14px; color: var(--text); background: rgba(8,18,32,.92); border: 1px solid var(--border); border-radius: 10px; font: 12px/1.5 -apple-system, "Microsoft YaHei", sans-serif; box-shadow: 0 8px 28px rgba(0,0,0,.45); }
+      #onboarding[hidden] { display: none; }
+      #onboarding button { flex: none; padding: 5px 10px; }
+      #plateLegend, #regionLegend { margin: -2px 0 8px; color: var(--muted); font-size: 10px; line-height: 1.8; }
+      .legend-swatch { display: inline-block; width: 9px; height: 9px; margin: 0 4px 0 8px; border-radius: 50%; }
+      #regionLegend { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 5px; }
+      #regionLegend span { white-space: nowrap; }
+      #geoLayerStatus { margin: -4px 0 8px; color: #9fe0b0; font-size: 10px; line-height: 1.45; }
       .label { font-size: 10px; color: var(--muted); margin-bottom: 5px; letter-spacing: .8px; }
       #location {
         background: rgba(0,0,0,.3); border: 1px solid rgba(140,190,255,.18); border-radius: 6px;
@@ -108,6 +121,29 @@
       #mapSvg polygon:hover { opacity: .9; stroke: #fff; }
       #mapSvg text { fill: #fff; font-size: 7px; font-family: "Microsoft YaHei", sans-serif; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: rgba(0,0,0,.7); stroke-width: 1.2px; }
       #mapOverlay .map-hint { font-size: 11px; color: #8fb4e0; text-align: center; margin-top: 6px; }
+      #geoLesson {
+        position: absolute; top: 50%; right: 18px; transform: translateY(-50%); z-index: 13;
+        width: min(390px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); overflow-y: auto;
+        padding: 16px; color: var(--text); background: rgba(6,14,26,.94);
+        border: 1px solid rgba(140,190,255,.42); border-radius: 14px;
+        box-shadow: 0 12px 40px rgba(0,0,0,.62); backdrop-filter: blur(12px);
+        font-family: -apple-system, "Microsoft YaHei", sans-serif;
+      }
+      #geoLesson[hidden] { display: none; }
+      #geoLesson .geo-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+      #geoLesson .geo-kicker { color: #8fc4ff; font-size: 10px; letter-spacing: 1px; }
+      #geoLesson h2 { margin: 3px 0 0; font-size: 20px; }
+      #geoLessonClose { flex: none; width: 30px; height: 30px; padding: 0; }
+      #geoRegionArea { margin: 8px 0 4px; color: #ffd37e; font-size: 12px; }
+      #geoRegionIntro { margin: 0 0 12px; color: #d3e2f5; font-size: 12px; line-height: 1.65; }
+      .earth-cutaway { display: grid; grid-template-columns: 132px 1fr; gap: 12px; align-items: center; padding: 10px; background: rgba(22,42,66,.62); border-radius: 10px; }
+      .earth-cutaway svg { display: block; width: 132px; height: 132px; }
+      .earth-layers { display: grid; gap: 7px; }
+      .earth-layer { display: grid; grid-template-columns: 10px 1fr; gap: 7px; align-items: start; font-size: 11px; line-height: 1.4; }
+      .earth-layer i { width: 10px; height: 10px; margin-top: 2px; border-radius: 50%; }
+      .earth-layer b { display: block; color: #fff; font-size: 11px; }
+      .earth-layer span { color: #a9c6e8; }
+      #geoLesson .geo-note { margin: 8px 0 0; color: #8fb4e0; font-size: 10px; line-height: 1.5; }
       #teachPanel {
         position: absolute; top: 0; right: 0; height: 100%; width: 360px; z-index: 12;
         background: rgba(8, 18, 32, .95); border-left: 1px solid var(--border);
@@ -127,6 +163,10 @@
       #teachInfo b { color: #8fc4ff; font-size: 15px; }
       #teachInfo .tag { display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 10px; background: rgba(74,158,255,.25); color: #bcd6f5; margin-bottom: 6px; }
       #teachControls { display: flex; gap: 8px; }
+      #teachControls button { min-width: 0; }
+      #teachProgressRow { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; color: var(--muted); font-size: 11px; }
+      #teachProgress { flex: 1; width: 100%; height: 6px; accent-color: var(--accent); }
+      .speech-highlight { color: #fff; background: rgba(74,158,255,.48); border-radius: 3px; box-shadow: 0 0 12px rgba(74,158,255,.45); }
       #teachList .cat { font-size: 11px; color: var(--accent); margin: 12px 0 6px; letter-spacing: .5px; }
       #teachList .item {
         display: block; width: 100%; text-align: left; font-size: 12px; padding: 6px 10px; margin-bottom: 4px;
@@ -181,15 +221,23 @@
       #attribution .more { cursor: pointer; color: var(--accent); }
       #about { display: none; margin-top: 8px; color: #a9c6e8; }
       @media (max-width: 640px) {
-        .panel { width: calc(100vw - 32px); padding: 12px; }
+        #ui { top: max(8px, env(safe-area-inset-top)); left: 8px; max-width: calc(100vw - 16px); }
+        .panel { width: min(360px, calc(100vw - 16px)); padding: 12px; max-height: calc(100dvh - 16px); }
+        .panel.folded { width: auto; }
         #hud { top: auto; bottom: 60px; right: 16px; font-size: 11px; }
-        #status { font-size: 11px; right: 16px; left: 16px; }
+        #status { font-size: 10px; right: 12px; left: 12px; bottom: max(10px, env(safe-area-inset-bottom)); max-height: 36px; overflow: hidden; }
+        #hud { display: none; }
         #attribution { display: none; }
-        #teachPanel { width: 92vw; }
-        #dialogue { width: 92vw; bottom: 12%; }
+        #teachPanel { width: min(92vw, 420px); padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+        #dialogue { width: calc(100vw - 24px); bottom: max(56px, calc(env(safe-area-inset-bottom) + 48px)); padding: 12px 14px; }
         #dialogue .text { font-size: 15px; max-height: 90px; }
-        #zoomControls { right: 8px; }
+        #zoomControls { right: 10px; top: auto; bottom: 82px; transform: none; }
         #zoomControls button { width: 32px; height: 32px; font-size: 18px; }
+        #onboarding { bottom: max(86px, calc(env(safe-area-inset-bottom) + 78px)); font-size: 11px; }
+        #teachHandle { top: 42%; }
+        #geoLesson { top: auto; right: 8px; bottom: 56px; transform: none; width: min(370px, calc(100vw - 16px)); max-height: min(58dvh, 500px); padding: 12px; }
+        .earth-cutaway { grid-template-columns: 104px 1fr; gap: 8px; padding: 8px; }
+        .earth-cutaway svg { width: 104px; height: 104px; }
       }
     </style>
   </head>
@@ -206,13 +254,40 @@
           </div>
           <div id="panelBody">
             <div class="sub">全球卫星影像 · 真实地形 · 太阳系探索</div>
-            <input id="search" placeholder="搜索地名/天体，回车定位" aria-label="搜索地名或天体" />
+            <input id="search" list="searchSuggestions" placeholder="搜索地名/天体，回车定位" aria-label="搜索地名或天体" autocomplete="off" />
+            <datalist id="searchSuggestions"></datalist>
             <div class="row">
               <button id="btnEarth" class="active" aria-label="地球模式">🌍 地球</button>
               <button id="btnSolar" aria-label="太阳系模式">🪐 太阳系</button>
             </div>
             <div class="row">
               <button id="btnTeach" aria-label="教学演示">📖 教学演示</button>
+            </div>
+            <div class="label">图层</div>
+            <div class="layer-list" aria-label="地理图层">
+              <label class="layer-toggle"><input id="layerNatural" type="checkbox" checked />自然地理 · 地形起伏</label>
+              <label class="layer-toggle"><input id="layerBoundaries" type="checkbox" checked />洲洋边界 · 点击抬升查看地层</label>
+              <label class="layer-toggle"><input id="layerPlates" type="checkbox" />板块边界 · 点击查看运动方式</label>
+              <label class="layer-toggle"><input id="layerAnnotations" type="checkbox" checked />教学标注</label>
+            </div>
+            <div id="regionLegend">
+              <span><i class="legend-swatch" style="background:#f27957"></i>亚洲</span>
+              <span><i class="legend-swatch" style="background:#faae47"></i>非洲</span>
+              <span><i class="legend-swatch" style="background:#5cadfa"></i>北美洲</span>
+              <span><i class="legend-swatch" style="background:#59c997"></i>南美洲</span>
+              <span><i class="legend-swatch" style="background:#c7dbfa"></i>南极洲</span>
+              <span><i class="legend-swatch" style="background:#bd8fe8"></i>欧洲</span>
+              <span><i class="legend-swatch" style="background:#ffc766"></i>大洋洲</span>
+              <span><i class="legend-swatch" style="background:#2e94f5"></i>太平洋</span>
+              <span><i class="legend-swatch" style="background:#26c7b8"></i>大西洋</span>
+              <span><i class="legend-swatch" style="background:#4dcc7a"></i>印度洋</span>
+              <span><i class="legend-swatch" style="background:#94d4ff"></i>北冰洋</span>
+            </div>
+            <div id="geoLayerStatus" role="status">正在加载洲洋边界…</div>
+            <div id="plateLegend" hidden>
+              <span class="legend-swatch" style="background:#ff6b57"></span>汇聚
+              <span class="legend-swatch" style="background:#4de6aa"></span>离散
+              <span class="legend-swatch" style="background:#ffc04f"></span>转换
             </div>
             <div class="label">各国首都（快速定位）</div>
             <select id="capitalSelect" aria-label="选择首都"></select>
@@ -239,6 +314,37 @@
         <svg id="mapSvg" viewBox="0 0 360 180" preserveAspectRatio="xMidYMid meet"></svg>
         <div class="map-hint">点击任意一个洲/洋查看介绍</div>
       </div>
+      <aside id="geoLesson" aria-label="区域介绍与地球内部结构" hidden>
+        <div class="geo-head">
+          <div><div class="geo-kicker">区域全貌 · 地球剖面</div><h2 id="geoRegionTitle"></h2></div>
+          <button id="geoLessonClose" aria-label="关闭区域讲解">✕</button>
+        </div>
+        <div id="geoRegionArea"></div>
+        <p id="geoRegionIntro"></p>
+        <div class="earth-cutaway">
+          <svg viewBox="0 0 160 160" role="img" aria-label="地球内部地层剖面示意">
+            <circle cx="80" cy="80" r="72" fill="#6c3422" stroke="#f3bd83" stroke-width="1.5" />
+            <circle cx="80" cy="80" r="64" fill="#dc7138" />
+            <circle cx="80" cy="80" r="40" fill="#f3b548" />
+            <circle cx="80" cy="80" r="23" fill="#ffe17a" />
+            <path d="M80 80 L80 8 A72 72 0 0 1 145 49 Z" fill="#0b1b2c" fill-opacity=".92" stroke="#d8eaff" stroke-width="1.4" />
+            <path d="M80 80 L80 16 A64 64 0 0 1 138 52 L80 80Z" fill="#e99a46" stroke="#ffd28c" stroke-width="1" />
+            <path d="M80 80 L80 40 A40 40 0 0 1 116 60 L80 80Z" fill="#f7cf65" stroke="#fff0a8" stroke-width="1" />
+            <path d="M80 80 L80 57 A23 23 0 0 1 101 68 Z" fill="#fff0aa" stroke="#fff8d4" stroke-width="1" />
+            <text x="95" y="13" fill="#fff" font-size="7">地壳</text>
+            <text x="124" y="45" fill="#fff" font-size="7">地幔</text>
+            <text x="115" y="77" fill="#1d2732" font-size="7">外核</text>
+            <text x="83" y="79" fill="#3c2710" font-size="6">内核</text>
+          </svg>
+          <div class="earth-layers">
+            <div class="earth-layer"><i style="background:#6c3422"></i><div><b>地壳</b><span>约 5–70 km，最外层岩石圈</span></div></div>
+            <div class="earth-layer"><i style="background:#dc7138"></i><div><b>地幔</b><span>延伸至约 2,900 km，固态岩石缓慢流动</span></div></div>
+            <div class="earth-layer"><i style="background:#f3b548"></i><div><b>外核</b><span>约 2,900–5,150 km，液态铁镍</span></div></div>
+            <div class="earth-layer"><i style="background:#ffe17a"></i><div><b>内核</b><span>约 5,150–6,371 km，固态铁镍</span></div></div>
+          </div>
+        </div>
+        <p class="geo-note">点击区域后，整片范围会以统一色彩和高度抬升作教学示意。地球剖面为非等比例示意图。</p>
+      </aside>
       <div id="teachPanel">
         <div class="teach-head">
           <h2>📖 教学演示</h2>
@@ -246,10 +352,13 @@
         </div>
         <input id="teachSearch" placeholder="输入教学概念，如 经纬线、四季形成" aria-label="搜索教学概念" />
         <div id="teachInfo"></div>
+        <div id="teachProgressRow"><span id="teachStep">未开始</span><progress id="teachProgress" max="1" value="0"></progress></div>
         <div id="teachControls">
-          <button id="teachStop" title="停止演示">⏹ 停止演示</button>
-          <button id="teachSpeak" title="朗读讲解">🔊 朗读</button>
+          <button id="teachPrevious" title="上一步" aria-label="上一步">← 上一步</button>
+          <button id="teachNext" title="下一步" aria-label="下一步">下一步 →</button>
+          <button id="teachPause" title="暂停演示" aria-label="暂停演示">⏸ 暂停</button>
         </div>
+        <div class="row"><button id="teachStop" title="退出演示">⏹ 退出演示</button><button id="teachSpeak" title="朗读讲解">🔊 朗读</button></div>
         <div class="label" style="margin-top:8px">按分类浏览</div>
         <div id="teachList"></div>
       </div>
@@ -258,12 +367,16 @@
         <button id="zoomOut" aria-label="缩小" title="缩小">−</button>
       </div>
       <div id="hoverCard"></div>
+      <div id="onboarding" role="status" hidden>
+        <span>拖动旋转地球 · 滚轮缩放 · 点击洲洋或板块查看介绍</span>
+        <button id="onboardingDismiss" type="button">知道了</button>
+      </div>
       <div id="hud">初始化中…</div>
       <div id="status">初始化中…</div>
       <div id="attribution">
-        影像 © Esri / Maxar ｜ 地形 © <a href="https://mapterhorn.com/attribution/" target="_blank">Mapterhorn</a> ｜ 天体贴图 © Solar System Scope (CC BY 4.0)
+        影像 © Esri / Maxar ｜ 地形 © <a href="https://mapterhorn.com/attribution/" target="_blank">Mapterhorn</a> ｜ 洲洋 <a href="https://github.com/nvkelso/natural-earth-vector" target="_blank">Natural Earth</a> ｜ 板块 <a href="https://github.com/fraxen/tectonicplates" target="_blank">PB2002</a> ｜ 天体贴图 © Solar System Scope
         <span class="more" id="aboutToggle">详情</span>
-        <div id="about">全部数据来自公开免费源，无需登录或 API Key。太阳系为示意比例，非真实距离。地名查询使用 Nominatim（© OpenStreetMap contributors），仅在你主动搜索时发起。</div>
+        <div id="about">地理边界按需加载并使用本地缓存；板块类别和相对运动来自 PB2002。太阳系为示意比例，非真实距离。地名补全只使用本地词库，Nominatim（© OpenStreetMap contributors）仅在你主动搜索时查询。</div>
       </div>
       <div id="loading"><div class="spin"></div><div>正在加载地球影像…</div></div>
     </div>
